@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XML Log Viewer</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700&display=swap');
+:root {
+  --bg:#F8F9FA; --surface:#FFFFFF; --surface2:#F2F4F6; --surface3:#E8EBED;
+  --border:#E5E8EB; --border2:#D1D6DB;
+  --text:#191F28; --text2:#6B7684; --text3:#ADB5BD;
+  --blue:#3182F6; --blue-bg:#EBF3FE; --blue-t:#1B64DA;
+  --green:#1BB76E; --green-bg:#E8F9F0; --green-t:#0F8A52;
+  --orange:#F4A623; --orange-bg:#FEF6E8; --orange-t:#C77D0A;
+  --purple:#7C56E8; --purple-bg:#F0ECFD; --purple-t:#5B3DC4;
+  --red:#F04452; --red-bg:#FEF0F1; --red-t:#C8202D;
+  --r8:8px; --r12:12px; --r16:16px;
+  --sh: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+  --sh2: 0 4px 16px rgba(0,0,0,.08);
+  --tr: all .15s cubic-bezier(.4,0,.2,1);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif;
+  background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;}
+
+/* ── header ── */
+header{background:var(--surface);border-bottom:1px solid var(--border);
+  padding:0 24px;height:58px;display:flex;align-items:center;
+  justify-content:space-between;position:sticky;top:0;z-index:200;box-shadow:var(--sh);}
+.logo{display:flex;align-items:center;gap:10px;}
+.logo-icon{width:32px;height:32px;background:var(--blue);border-radius:10px;
+  display:flex;align-items:center;justify-content:center;}
+.logo-icon svg{width:18px;height:18px;}
+.logo-title{font-size:17px;font-weight:700;letter-spacing:-.3px;}
+.hdr-right{display:flex;align-items:center;gap:8px;}
+.file-chip{display:none;align-items:center;gap:6px;background:var(--blue-bg);
+  color:var(--blue-t);padding:5px 10px;border-radius:20px;font-size:12px;font-weight:600;
+  max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.file-chip.on{display:flex;}
+
+/* ── buttons ── */
+.btn{border:none;cursor:pointer;font-family:inherit;font-weight:600;
+  transition:var(--tr);display:inline-flex;align-items:center;gap:5px;
+  white-space:nowrap;border-radius:var(--r8);}
+.btn:active{transform:scale(.97);}
+.btn-primary{background:var(--blue);color:#fff;padding:8px 15px;font-size:13px;
+  box-shadow:0 2px 8px rgba(49,130,246,.28);}
+.btn-primary:hover{background:var(--blue-t);}
+.btn-ghost{background:transparent;color:var(--text2);padding:7px 11px;font-size:12px;
+  border:1.5px solid var(--border2);}
+.btn-ghost:hover{background:var(--surface2);color:var(--text);}
+
+/* ── main ── */
+main{padding:24px;max-width:1600px;margin:0 auto;}
+
+/* ── upload ── */
+#upload-screen{display:flex;flex-direction:column;align-items:center;
+  justify-content:center;min-height:calc(100vh - 100px);padding:40px 20px;}
+.upload-card{background:var(--surface);border:2px dashed var(--border2);
+  border-radius:var(--r16);padding:56px 80px;text-align:center;max-width:520px;
+  width:100%;cursor:pointer;transition:var(--tr);}
+.upload-card:hover,.upload-card.drag{border-color:var(--blue);background:var(--blue-bg);}
+#file-input{display:none;}
+.up-icon{width:68px;height:68px;background:var(--blue-bg);border-radius:18px;
+  display:flex;align-items:center;justify-content:center;margin:0 auto 22px;transition:var(--tr);}
+.upload-card.drag .up-icon{transform:scale(1.08);}
+.up-icon svg{width:34px;height:34px;color:var(--blue);}
+.up-title{font-size:20px;font-weight:700;margin-bottom:8px;letter-spacing:-.3px;}
+.up-desc{font-size:14px;color:var(--text2);line-height:1.65;margin-bottom:22px;}
+.fmt-tags{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;}
+.fmt{padding:4px 12px;border-radius:20px;font-size:12px;font-weight:600;}
+.fmt-xml{background:var(--blue-bg);color:var(--blue-t);}
+.fmt-txt{background:var(--green-bg);color:var(--green-t);}
+.fmt-log{background:var(--orange-bg);color:var(--orange-t);}
+.div-or{margin:20px 0 14px;font-size:12px;color:var(--text3);
+  display:flex;align-items:center;gap:10px;}
+.div-or::before,.div-or::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* ── progress ── */
+#progress-screen{display:none;flex-direction:column;align-items:center;
+  justify-content:center;min-height:calc(100vh - 100px);gap:20px;}
+.prog-card{background:var(--surface);border-radius:var(--r16);padding:40px 60px;
+  text-align:center;box-shadow:var(--sh2);min-width:360px;}
+.prog-title{font-size:17px;font-weight:600;margin-bottom:6px;}
+.prog-sub{font-size:13px;color:var(--text2);margin-bottom:24px;}
+.prog-bar-wrap{background:var(--surface2);border-radius:20px;height:8px;overflow:hidden;}
+.prog-bar{height:100%;background:var(--blue);border-radius:20px;
+  transition:width .2s ease;width:0%;}
+.prog-pct{font-size:13px;color:var(--text2);margin-top:10px;}
+
+/* ── viewer ── */
+#viewer-screen{display:none;}
+
+/* stats */
+.stats-row{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:18px;}
+.stat-card{background:var(--surface);border-radius:var(--r12);padding:14px 16px;
+  box-shadow:var(--sh);border:1px solid var(--border);}
+.stat-lbl{font-size:11px;color:var(--text2);font-weight:500;margin-bottom:4px;}
+.stat-val{font-size:22px;font-weight:700;letter-spacing:-.5px;}
+.c-blue .stat-val{color:var(--blue);}
+.c-green .stat-val{color:var(--green);}
+.c-orange .stat-val{color:var(--orange);}
+.c-purple .stat-val{color:var(--purple);}
+.c-red .stat-val{color:var(--red);}
+
+/* toolbar */
+.toolbar{background:var(--surface);border:1px solid var(--border);border-radius:var(--r12);
+  padding:10px 14px;display:flex;align-items:center;gap:8px;margin-bottom:14px;
+  flex-wrap:wrap;box-shadow:var(--sh);}
+.search-wrap{flex:1;min-width:180px;position:relative;display:flex;align-items:center;}
+.search-wrap svg{position:absolute;left:10px;width:15px;height:15px;color:var(--text3);}
+.search-inp{width:100%;padding:8px 10px 8px 32px;border:1.5px solid var(--border);
+  border-radius:var(--r8);font-family:inherit;font-size:13px;color:var(--text);
+  background:var(--surface2);outline:none;transition:var(--tr);}
+.search-inp:focus{border-color:var(--blue);background:#fff;box-shadow:0 0 0 3px rgba(49,130,246,.1);}
+.search-inp::placeholder{color:var(--text3);}
+.tb-div{width:1px;height:22px;background:var(--border);flex-shrink:0;}
+.view-tabs{display:flex;gap:3px;background:var(--surface2);border-radius:var(--r8);padding:3px;}
+.vtab{padding:5px 13px;font-size:12px;font-weight:600;color:var(--text2);
+  background:transparent;border:none;border-radius:6px;cursor:pointer;
+  transition:var(--tr);font-family:inherit;}
+.vtab.on{background:var(--surface);color:var(--blue);box-shadow:var(--sh);}
+.vtab:hover:not(.on){color:var(--text);}
+.filter-select{padding:7px 10px;border:1.5px solid var(--border);border-radius:var(--r8);
+  font-family:inherit;font-size:12px;background:var(--surface2);color:var(--text);
+  outline:none;cursor:pointer;}
+
+/* content area */
+.content-area{background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r12);box-shadow:var(--sh);overflow:hidden;}
+
+/* ── VIRTUAL SCROLL LOG VIEW ── */
+#log-view{position:relative;overflow-y:auto;height:calc(100vh - 340px);}
+#log-view::-webkit-scrollbar{width:6px;}
+#log-view::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+#log-spacer-top{pointer-events:none;}
+#log-spacer-bot{pointer-events:none;}
+#log-rows{}
+
+.log-row{display:flex;align-items:stretch;border-bottom:1px solid var(--border);
+  font-size:12.5px;cursor:pointer;transition:background .1s;}
+.log-row:hover{background:var(--surface2);}
+.log-row.expanded{background:var(--blue-bg);}
+.log-row.send .lr-dir{background:var(--green-bg);color:var(--green-t);}
+.log-row.recv .lr-dir{background:var(--blue-bg);color:var(--blue-t);}
+
+.lr-num{flex-shrink:0;width:52px;padding:9px 8px;text-align:right;
+  color:var(--text3);font-size:11px;border-right:1px solid var(--border);
+  font-variant-numeric:tabular-nums;}
+.lr-time{flex-shrink:0;width:96px;padding:9px 8px;color:var(--text2);
+  font-variant-numeric:tabular-nums;white-space:nowrap;border-right:1px solid var(--border);}
+.lr-ctx{flex-shrink:0;width:64px;padding:9px 6px;font-weight:600;color:var(--purple-t);
+  font-size:11px;text-align:center;border-right:1px solid var(--border);white-space:nowrap;overflow:hidden;}
+.lr-dir{flex-shrink:0;width:52px;padding:9px 6px;font-size:11px;font-weight:700;
+  text-align:center;border-right:1px solid var(--border);}
+.lr-xml{flex:1;padding:9px 10px;color:var(--text2);overflow:hidden;
+  white-space:nowrap;text-overflow:ellipsis;font-family:monospace;font-size:12px;}
+.lr-toggle{flex-shrink:0;width:28px;display:flex;align-items:center;justify-content:center;
+  color:var(--text3);font-size:10px;border-left:1px solid var(--border);}
+
+/* expanded detail */
+.log-detail{display:none;padding:12px 16px 16px;border-bottom:2px solid var(--blue);
+  background:var(--surface);}
+.log-detail.show{display:block;}
+.detail-header{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;}
+.detail-badge{padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;}
+.detail-raw{background:var(--surface2);border-radius:var(--r8);padding:10px 12px;
+  font-family:monospace;font-size:12px;color:var(--text2);white-space:pre-wrap;
+  word-break:break-all;margin-bottom:10px;max-height:120px;overflow-y:auto;
+  border:1px solid var(--border);}
+.detail-raw::-webkit-scrollbar{height:4px;width:4px;}
+.detail-raw::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+.tag-tree{font-family:monospace;font-size:12.5px;}
+.tt-row{display:flex;align-items:flex-start;gap:6px;padding:2px 4px;border-radius:4px;}
+.tt-row:hover{background:var(--surface2);}
+.tt-indent{color:var(--text3);}
+.tt-tag{color:var(--blue-t);font-weight:600;}
+.tt-val{color:var(--green-t);font-weight:500;}
+.tt-attr-k{color:var(--orange-t);}
+.tt-attr-v{color:var(--purple-t);}
+.tt-br{color:var(--text3);}
+.detail-copy{font-size:11px;color:var(--text3);cursor:pointer;margin-left:auto;
+  padding:3px 8px;border-radius:4px;border:none;background:none;font-family:inherit;
+  font-weight:600;transition:var(--tr);}
+.detail-copy:hover{background:var(--surface3);color:var(--blue);}
+
+/* table view */
+#table-view{display:none;overflow-y:auto;height:calc(100vh - 340px);}
+#table-view::-webkit-scrollbar{width:6px;}
+#table-view::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+.tbl{width:100%;border-collapse:collapse;}
+.tbl thead{position:sticky;top:0;background:var(--surface);z-index:2;}
+.tbl th{padding:10px 14px;font-size:11px;font-weight:600;color:var(--text2);
+  text-align:left;border-bottom:1.5px solid var(--border);}
+.tbl td{padding:9px 14px;border-bottom:1px solid var(--border);font-size:12.5px;vertical-align:top;}
+.tbl tr:hover td{background:var(--surface2);}
+.td-t{color:var(--text2);font-size:11px;white-space:nowrap;}
+.td-ctx{color:var(--purple-t);font-weight:600;font-size:11px;}
+.td-dir-s{display:inline-block;padding:2px 8px;border-radius:10px;
+  background:var(--green-bg);color:var(--green-t);font-size:11px;font-weight:700;}
+.td-dir-r{display:inline-block;padding:2px 8px;border-radius:10px;
+  background:var(--blue-bg);color:var(--blue-t);font-size:11px;font-weight:700;}
+.td-tag{color:var(--blue-t);font-family:monospace;font-weight:600;}
+.td-val{color:var(--green-t);font-weight:500;word-break:break-all;}
+.td-path{color:var(--text2);font-size:11px;font-family:monospace;word-break:break-all;}
+
+/* search match highlight */
+.hl{background:#fff3c4;border-radius:2px;padding:0 1px;}
+
+/* toast */
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(8px);
+  background:var(--text);color:#fff;padding:10px 18px;border-radius:30px;
+  font-size:13px;font-weight:500;opacity:0;pointer-events:none;
+  transition:opacity .2s,transform .2s;white-space:nowrap;z-index:9999;
+  box-shadow:var(--sh2);display:flex;align-items:center;gap:7px;}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* responsive */
+@media(max-width:900px){
+  .stats-row{grid-template-columns:repeat(3,1fr);}
+  main{padding:14px;}
+  .upload-card{padding:40px 24px;}
+  header{padding:0 14px;}
+  .lr-time{width:76px;} .lr-ctx{width:52px;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
+      </svg>
+    </div>
+    <span class="logo-title">XML Log Viewer</span>
+  </div>
+  <div class="hdr-right">
+    <div class="file-chip" id="file-chip">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      <span id="chip-name"></span>
+    </div>
+    <button class="btn btn-ghost" id="btn-other" onclick="reset()" style="display:none;font-size:12px;">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      다른 파일
+    </button>
+  </div>
+</header>
+
+<main>
+
+<!-- UPLOAD -->
+<div id="upload-screen">
+  <div class="upload-card" id="drop-zone">
+    <input type="file" id="file-input" accept=".xml,.txt,.log,.htm,.html">
+    <div class="up-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+    </div>
+    <div class="up-title">파일을 드래그하세요</div>
+    <div class="up-desc">대용량 로그 파일도 빠르게 분석해요<br>가상 스크롤로 수만 줄도 부드럽게 처리해요</div>
+    <div class="fmt-tags">
+      <span class="fmt fmt-xml">.xml</span>
+      <span class="fmt fmt-txt">.txt</span>
+      <span class="fmt fmt-log">.log</span>
+    </div>
+    <div class="div-or">또는</div>
+    <button class="btn btn-primary" onclick="document.getElementById('file-input').click();event.stopPropagation();">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      파일 선택
+    </button>
+  </div>
+  <div style="margin-top:16px;">
+    <button class="btn btn-ghost" onclick="loadSample()">샘플로 먼저 확인해보기</button>
+  </div>
+</div>
+
+<!-- PROGRESS -->
+<div id="progress-screen">
+  <div class="prog-card">
+    <div class="prog-title">파일 분석 중...</div>
+    <div class="prog-sub" id="prog-sub">줄을 읽고 있어요</div>
+    <div class="prog-bar-wrap"><div class="prog-bar" id="prog-bar"></div></div>
+    <div class="prog-pct" id="prog-pct">0%</div>
+  </div>
+</div>
+
+<!-- VIEWER -->
+<div id="viewer-screen">
+
+  <div class="stats-row">
+    <div class="stat-card c-blue"><div class="stat-lbl">전체 줄 수</div><div class="stat-val" id="st-total">0</div></div>
+    <div class="stat-card c-green"><div class="stat-lbl">Sending (송신)</div><div class="stat-val" id="st-send">0</div></div>
+    <div class="stat-card c-blue" style="--blue:#3182F6"><div class="stat-lbl">Received (수신)</div><div class="stat-val" id="st-recv" style="color:var(--blue)">0</div></div>
+    <div class="stat-card c-purple"><div class="stat-lbl">센서 (Context)</div><div class="stat-val" id="st-ctx">0</div></div>
+    <div class="stat-card c-orange"><div class="stat-lbl">표시 중</div><div class="stat-val" id="st-filtered">0</div></div>
+  </div>
+
+  <div class="toolbar">
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input class="search-inp" id="search-inp" placeholder="태그, 값, 컨텍스트 검색..." oninput="onSearch(this.value)">
+    </div>
+    <select class="filter-select" id="ctx-filter" onchange="applyFilters()">
+      <option value="">전체 센서</option>
+    </select>
+    <select class="filter-select" id="dir-filter" onchange="applyFilters()">
+      <option value="">송수신 전체</option>
+      <option value="send">Sending만</option>
+      <option value="recv">Received만</option>
+    </select>
+    <div class="tb-div"></div>
+    <button class="btn btn-ghost" style="font-size:12px;" onclick="exportCSV()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      CSV 저장
+    </button>
+    <div class="tb-div"></div>
+    <div class="view-tabs">
+      <button class="vtab on" id="tab-log" onclick="switchView('log',this)">로그 뷰</button>
+      <button class="vtab" id="tab-tbl" onclick="switchView('tbl',this)">테이블 뷰</button>
+    </div>
+  </div>
+
+  <div class="content-area">
+    <div id="log-view">
+      <div id="log-spacer-top"></div>
+      <div id="log-rows"></div>
+      <div id="log-spacer-bot"></div>
+    </div>
+    <div id="table-view"></div>
+  </div>
+
+</div>
+</main>
+</div>
+
+<div id="toast">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+  <span id="toast-msg"></span>
+</div>
+
+<script>
+// ════════════════════════════════════════════
+//  DATA
+// ════════════════════════════════════════════
+let allRows = [];       // parsed rows (all)
+let filteredRows = [];  // after filter/search
+let currentView = 'log';
+let expandedIdx = -1;   // currently expanded row index in filteredRows
+
+// ════════════════════════════════════════════
+//  FILE I/O
+// ════════════════════════════════════════════
+const dz = document.getElementById('drop-zone');
+const fi = document.getElementById('file-input');
+dz.addEventListener('click', () => fi.click());
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); if(e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); });
+fi.addEventListener('change', e => { if(e.target.files[0]) readFile(e.target.files[0]); });
+
+function readFile(file) {
+  document.getElementById('chip-name').textContent = file.name;
+  showScreen('progress');
+  const reader = new FileReader();
+  reader.onload = ev => parseAsync(ev.target.result);
+  reader.readAsText(file, 'UTF-8');
+}
+
+// ════════════════════════════════════════════
+//  ASYNC PARSE  (chunked, non-blocking)
+// ════════════════════════════════════════════
+function parseAsync(text) {
+  const lines = text.split('\n');
+  const total = lines.length;
+  allRows = [];
+  const CHUNK = 2000;
+  let i = 0;
+
+  function processChunk() {
+    const end = Math.min(i + CHUNK, total);
+    for (; i < end; i++) {
+      const row = parseLine(lines[i], i + 1);
+      if (row) allRows.push(row);
+    }
+    const pct = Math.round(i / total * 100);
+    document.getElementById('prog-bar').style.width = pct + '%';
+    document.getElementById('prog-pct').textContent = pct + '%';
+    document.getElementById('prog-sub').textContent = `${i.toLocaleString()} / ${total.toLocaleString()} 줄 처리 중`;
+
+    if (i < total) {
+      requestAnimationFrame(processChunk);
+    } else {
+      finalize();
+    }
+  }
+  requestAnimationFrame(processChunk);
+}
+
+// ════════════════════════════════════════════
+//  LINE PARSER
+// ════════════════════════════════════════════
+function parseLine(line, lineNum) {
+  line = line.trim();
+  if (!line) return null;
+
+  // Tab-separated log format: Date\tTime\tContext\tMessage
+  const tabs = line.split('\t');
+  if (tabs.length >= 4) {
+    const date = tabs[0].trim();
+    const time = tabs[1].trim();
+    const ctx  = tabs[2].trim();
+    const msg  = tabs.slice(3).join('\t').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+
+    let dir = '', xmlStr = '';
+    const sendMatch = msg.match(/^Sending XML:\s*(.+)$/s);
+    const recvMatch = msg.match(/^Received XML:\s*(.+)$/s);
+    if (sendMatch)      { dir = 'send'; xmlStr = sendMatch[1].trim(); }
+    else if (recvMatch) { dir = 'recv'; xmlStr = recvMatch[1].trim(); }
+    else return null;
+
+    return { lineNum, date, time, ctx, dir, xmlStr, msg };
+  }
+
+  // Pure XML line fallback
+  const xmlMatch = line.match(/<[^>]+>/);
+  if (xmlMatch) {
+    return { lineNum, date:'', time:'', ctx:'', dir:'unknown', xmlStr: line, msg: line };
+  }
+  return null;
+}
+
+// ════════════════════════════════════════════
+//  FINALIZE
+// ════════════════════════════════════════════
+function finalize() {
+  // populate context filter
+  const ctxSet = new Set(allRows.map(r => r.ctx).filter(Boolean));
+  const sel = document.getElementById('ctx-filter');
+  sel.innerHTML = '<option value="">전체 센서</option>';
+  [...ctxSet].sort().forEach(c => {
+    const o = document.createElement('option');
+    o.value = c; o.textContent = c;
+    sel.appendChild(o);
+  });
+
+  applyFilters();
+  showScreen('viewer');
+  document.getElementById('file-chip').classList.add('on');
+  document.getElementById('btn-other').style.display = 'flex';
+}
+
+// ════════════════════════════════════════════
+//  FILTERS + SEARCH
+// ════════════════════════════════════════════
+let searchQuery = '';
+let searchTimer = null;
+
+function onSearch(v) {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { searchQuery = v.trim().toLowerCase(); applyFilters(); }, 250);
+}
+
+function applyFilters() {
+  const ctx = document.getElementById('ctx-filter').value;
+  const dir = document.getElementById('dir-filter').value;
+  const q   = searchQuery;
+
+  filteredRows = allRows.filter(r => {
+    if (ctx && r.ctx !== ctx) return false;
+    if (dir && r.dir !== dir) return false;
+    if (q) {
+      const hay = (r.xmlStr + r.ctx + r.time).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  expandedIdx = -1;
+  updateStats();
+  if (currentView === 'log') { initVirtualScroll(); }
+  else { renderTable(); }
+}
+
+// ════════════════════════════════════════════
+//  STATS
+// ════════════════════════════════════════════
+function updateStats() {
+  document.getElementById('st-total').textContent     = fmt(allRows.length);
+  document.getElementById('st-send').textContent      = fmt(allRows.filter(r=>r.dir==='send').length);
+  document.getElementById('st-recv').textContent      = fmt(allRows.filter(r=>r.dir==='recv').length);
+  document.getElementById('st-ctx').textContent       = fmt(new Set(allRows.map(r=>r.ctx).filter(Boolean)).size);
+  document.getElementById('st-filtered').textContent  = fmt(filteredRows.length);
+}
+const fmt = n => n >= 10000 ? (n/1000).toFixed(1)+'K' : n.toLocaleString();
+
+// ════════════════════════════════════════════
+//  VIRTUAL SCROLL
+// ════════════════════════════════════════════
+const ROW_H   = 38;   // collapsed row height
+const DETAIL_H = 240; // approx expanded detail height
+const BUFFER  = 20;   // rows above/below viewport
+
+let vsContainer, vsSpacerTop, vsSpacerBot, vsRows;
+let vsStart = 0, vsEnd = 0;
+
+function initVirtualScroll() {
+  vsContainer = document.getElementById('log-view');
+  vsSpacerTop = document.getElementById('log-spacer-top');
+  vsSpacerBot = document.getElementById('log-spacer-bot');
+  vsRows      = document.getElementById('log-rows');
+
+  vsContainer.onscroll = onVScroll;
+  vsContainer.scrollTop = 0;
+  renderVisible();
+}
+
+function totalHeight() {
+  let h = 0;
+  for (let i = 0; i < filteredRows.length; i++) {
+    h += ROW_H;
+    if (i === expandedIdx) h += DETAIL_H;
+  }
+  return h;
+}
+
+function offsetOf(idx) {
+  let h = 0;
+  for (let i = 0; i < idx; i++) {
+    h += ROW_H;
+    if (i === expandedIdx) h += DETAIL_H;
+  }
+  return h;
+}
+
+function rowAtOffset(y) {
+  let h = 0;
+  for (let i = 0; i < filteredRows.length; i++) {
+    const rh = ROW_H + (i === expandedIdx ? DETAIL_H : 0);
+    if (y < h + rh) return i;
+    h += rh;
+  }
+  return filteredRows.length - 1;
+}
+
+function onVScroll() { renderVisible(); }
+
+function renderVisible() {
+  const scrollTop = vsContainer.scrollTop;
+  const viewH = vsContainer.clientHeight;
+
+  const firstVisible = Math.max(0, rowAtOffset(scrollTop) - BUFFER);
+  const lastVisible  = Math.min(filteredRows.length - 1, rowAtOffset(scrollTop + viewH) + BUFFER);
+
+  if (firstVisible === vsStart && lastVisible === vsEnd) return;
+  vsStart = firstVisible; vsEnd = lastVisible;
+
+  const topH = offsetOf(firstVisible);
+  const totH = totalHeight();
+  const renderedH = offsetOf(lastVisible + 1) - topH;
+  const botH = totH - topH - renderedH;
+
+  vsSpacerTop.style.height = topH + 'px';
+  vsSpacerBot.style.height = Math.max(0, botH) + 'px';
+
+  const frag = document.createDocumentFragment();
+  for (let i = firstVisible; i <= lastVisible; i++) {
+    frag.appendChild(buildRowEl(i));
+  }
+  vsRows.innerHTML = '';
+  vsRows.appendChild(frag);
+}
+
+// ════════════════════════════════════════════
+//  ROW ELEMENT BUILDER
+// ════════════════════════════════════════════
+function buildRowEl(vIdx) {
+  const r = filteredRows[vIdx];
+  const isExpanded = vIdx === expandedIdx;
+
+  const wrap = document.createElement('div');
+
+  // main row
+  const row = document.createElement('div');
+  row.className = 'log-row ' + (r.dir === 'send' ? 'send' : 'recv') + (isExpanded ? ' expanded' : '');
+  row.style.height = ROW_H + 'px';
+
+  const xmlPreview = r.xmlStr.replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  row.innerHTML = `
+    <div class="lr-num">${r.lineNum}</div>
+    <div class="lr-time">${r.time}</div>
+    <div class="lr-ctx">${esc(r.ctx)}</div>
+    <div class="lr-dir">${r.dir === 'send' ? 'SEND' : 'RECV'}</div>
+    <div class="lr-xml">${searchQuery ? highlightText(xmlPreview, searchQuery) : xmlPreview}</div>
+    <div class="lr-toggle">${isExpanded ? '▲' : '▼'}</div>
+  `;
+  row.addEventListener('click', () => toggleExpand(vIdx));
+  wrap.appendChild(row);
+
+  // detail
+  if (isExpanded) {
+    const det = document.createElement('div');
+    det.className = 'log-detail show';
+    det.style.height = DETAIL_H + 'px';
+    det.style.overflow = 'auto';
+
+    const dirLabel = r.dir === 'send'
+      ? `<span class="detail-badge" style="background:var(--green-bg);color:var(--green-t);">SENDING</span>`
+      : `<span class="detail-badge" style="background:var(--blue-bg);color:var(--blue-t);">RECEIVED</span>`;
+
+    det.innerHTML = `
+      <div class="detail-header">
+        <span style="font-size:12px;color:var(--text2);">${esc(r.date)} ${esc(r.time)}</span>
+        <span style="font-size:12px;font-weight:600;color:var(--purple-t);">${esc(r.ctx)}</span>
+        ${dirLabel}
+        <button class="detail-copy" onclick="copyText('${r.xmlStr.replace(/'/g,"\\'")}')">XML 복사</button>
+      </div>
+      <div class="detail-raw">${xmlPreview}</div>
+      <div class="tag-tree" id="tree-${vIdx}"></div>
+    `;
+    wrap.appendChild(det);
+
+    // build tag tree async so it doesn't block
+    requestAnimationFrame(() => {
+      const el = document.getElementById('tree-' + vIdx);
+      if (el) el.innerHTML = buildTagTree(r.xmlStr);
+    });
+  }
+
+  return wrap;
+}
+
+function toggleExpand(vIdx) {
+  expandedIdx = expandedIdx === vIdx ? -1 : vIdx;
+  renderVisible();
+  // scroll so row is visible
+  const offset = offsetOf(vIdx);
+  const viewH = vsContainer.clientHeight;
+  if (offset < vsContainer.scrollTop || offset + ROW_H + DETAIL_H > vsContainer.scrollTop + viewH) {
+    vsContainer.scrollTop = Math.max(0, offset - 60);
+  }
+}
+
+// ════════════════════════════════════════════
+//  XML TAG TREE  (inline, no DOM parser)
+// ════════════════════════════════════════════
+function buildTagTree(xmlStr) {
+  // tokenize
+  const tokens = [];
+  const re = /(<[^>]+>)|([^<]+)/g;
+  let m;
+  while ((m = re.exec(xmlStr)) !== null) {
+    if (m[1]) tokens.push({ type: 'tag', raw: m[1] });
+    else if (m[2].trim()) tokens.push({ type: 'text', raw: m[2].trim() });
+  }
+
+  let html = '';
+  let indent = 0;
+  let i = 0;
+
+  while (i < tokens.length) {
+    const t = tokens[i];
+    if (t.type === 'tag') {
+      const raw = t.raw;
+      if (raw.startsWith('</')) {
+        // closing tag — skip
+        indent = Math.max(0, indent - 1);
+        i++; continue;
+      }
+      if (raw.startsWith('<?')) { i++; continue; }
+
+      const isSelfClose = raw.endsWith('/>');
+      const tagMatch = raw.match(/^<([\w:-]+)(.*?)\/?>$/s);
+      if (!tagMatch) { i++; continue; }
+      const tagName = tagMatch[1];
+      const attrStr = tagMatch[2].trim();
+
+      // check if next token is text then closing tag
+      let value = '';
+      if (!isSelfClose && i + 1 < tokens.length && tokens[i+1].type === 'text') {
+        value = tokens[i+1].raw;
+        i++; // skip text
+      }
+
+      const pad = '  '.repeat(indent);
+      const attrs = parseAttrs(attrStr);
+      let attrHtml = '';
+      for (const [k, v] of attrs) {
+        attrHtml += ` <span class="tt-attr-k">${esc(k)}</span><span class="tt-br">=</span><span class="tt-attr-v">"${esc(v)}"</span>`;
+      }
+      const valHtml = value ? `<span class="tt-val"> ${esc(value)}</span>` : '';
+
+      html += `<div class="tt-row"><span class="tt-indent">${pad.replace(/ /g,'&nbsp;')}</span><span class="tt-br">&lt;</span><span class="tt-tag">${esc(tagName)}</span>${attrHtml}<span class="tt-br">&gt;</span>${valHtml}</div>`;
+
+      if (!isSelfClose && !value) indent++;
+    }
+    i++;
+  }
+  return html;
+}
+
+function parseAttrs(str) {
+  const pairs = [];
+  const re = /([\w:-]+)\s*=\s*"([^"]*)"/g;
+  let m;
+  while ((m = re.exec(str)) !== null) pairs.push([m[1], m[2]]);
+  return pairs;
+}
+
+// ════════════════════════════════════════════
+//  TABLE VIEW
+// ════════════════════════════════════════════
+function renderTable() {
+  const tv = document.getElementById('table-view');
+  if (!filteredRows.length) {
+    tv.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text3);">표시할 데이터가 없어요</div>';
+    return;
+  }
+
+  // Extract leaf tag values
+  const tableData = [];
+  filteredRows.forEach(r => {
+    const leaves = extractLeaves(r.xmlStr, r);
+    tableData.push(...leaves);
+  });
+
+  let html = `<table class="tbl"><thead><tr>
+    <th>시간</th><th>센서</th><th>방향</th><th>태그</th><th>값</th><th>속성</th>
+  </tr></thead><tbody>`;
+
+  // limit table to 5000 rows for performance
+  const limit = Math.min(tableData.length, 5000);
+  for (let i = 0; i < limit; i++) {
+    const d = tableData[i];
+    const dirEl = d.dir === 'send'
+      ? `<span class="td-dir-s">SEND</span>`
+      : `<span class="td-dir-r">RECV</span>`;
+    html += `<tr>
+      <td class="td-t">${esc(d.time)}</td>
+      <td class="td-ctx">${esc(d.ctx)}</td>
+      <td>${dirEl}</td>
+      <td class="td-tag">${esc(d.tag)}</td>
+      <td class="td-val">${esc(d.value)}</td>
+      <td class="td-t">${esc(d.attrs)}</td>
+    </tr>`;
+  }
+  if (tableData.length > 5000) {
+    html += `<tr><td colspan="6" style="text-align:center;padding:12px;color:var(--text2);font-size:12px;">
+      처음 5,000개만 표시해요 (전체 ${tableData.length.toLocaleString()}개) — CSV 저장으로 전체를 받으세요
+    </td></tr>`;
+  }
+  html += '</tbody></table>';
+  tv.innerHTML = html;
+}
+
+function extractLeaves(xmlStr, r) {
+  const results = [];
+  const re = /<([\w:-]+)([^>]*)>([^<]*)<\/\1>|<([\w:-]+)([^>]*)\/>/g;
+  let m;
+  while ((m = re.exec(xmlStr)) !== null) {
+    if (m[1]) {
+      const attrs = parseAttrs(m[2]).map(([k,v])=>`${k}="${v}"`).join(' ');
+      results.push({ time: r.time, ctx: r.ctx, dir: r.dir, tag: m[1], value: m[3].trim(), attrs });
+    } else if (m[4]) {
+      const attrs = parseAttrs(m[5]).map(([k,v])=>`${k}="${v}"`).join(' ');
+      results.push({ time: r.time, ctx: r.ctx, dir: r.dir, tag: m[4], value: '', attrs });
+    }
+  }
+  return results;
+}
+
+// ════════════════════════════════════════════
+//  CSV EXPORT
+// ════════════════════════════════════════════
+function exportCSV() {
+  const rows = [['Line','Date','Time','Context','Direction','XML']];
+  filteredRows.forEach(r => {
+    rows.push([r.lineNum, r.date, r.time, r.ctx, r.dir, r.xmlStr]);
+  });
+  const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'xml_log_export.csv';
+  a.click();
+  showToast(`${filteredRows.length.toLocaleString()}줄을 CSV로 저장했어요`);
+}
+
+// ════════════════════════════════════════════
+//  VIEW SWITCH
+// ════════════════════════════════════════════
+function switchView(v, btn) {
+  currentView = v;
+  document.querySelectorAll('.vtab').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  document.getElementById('log-view').style.display   = v === 'log' ? 'block' : 'none';
+  document.getElementById('table-view').style.display = v === 'tbl' ? 'block' : 'none';
+  if (v === 'log') initVirtualScroll();
+  else renderTable();
+}
+
+// ════════════════════════════════════════════
+//  UTILS
+// ════════════════════════════════════════════
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function highlightText(html, q) {
+  if (!q) return html;
+  const re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + ')', 'gi');
+  return html.replace(re, '<mark class="hl">$1</mark>');
+}
+
+function copyText(txt) {
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => showToast('XML 복사됨'));
+  else { const ta=document.createElement('textarea'); ta.value=txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); showToast('XML 복사됨'); }
+}
+
+let _toastT;
+function showToast(msg) {
+  document.getElementById('toast-msg').textContent = msg;
+  const t = document.getElementById('toast');
+  t.classList.add('on');
+  clearTimeout(_toastT);
+  _toastT = setTimeout(() => t.classList.remove('on'), 2400);
+}
+
+function showScreen(name) {
+  document.getElementById('upload-screen').style.display   = name==='upload'   ? 'flex'  : 'none';
+  document.getElementById('progress-screen').style.display = name==='progress' ? 'flex'  : 'none';
+  document.getElementById('viewer-screen').style.display   = name==='viewer'   ? 'block' : 'none';
+}
+
+function reset() {
+  allRows = []; filteredRows = []; expandedIdx = -1;
+  document.getElementById('file-input').value = '';
+  document.getElementById('file-chip').classList.remove('on');
+  document.getElementById('btn-other').style.display = 'none';
+  document.getElementById('search-inp').value = '';
+  searchQuery = '';
+  showScreen('upload');
+}
+
+// ════════════════════════════════════════════
+//  SAMPLE DATA
+// ════════════════════════════════════════════
+function loadSample() {
+  const lines = [];
+  const ctxs = ['R10002','R10003','R10004'];
+  const dirs = ['Sending XML','Received XML'];
+  const templates = [
+    '<ROBOT><IS_Sensor>6</IS_Sensor><IS_App>ARVY.Tool</IS_App><IS_SysCmd><Reset>1</Reset><Ready>0</Ready><RunMode>0</RunMode></IS_SysCmd></ROBOT>',
+    '<ARVY><IS_SysCmd><Reset>1</Reset></IS_SysCmd><IS_Sensor>6</IS_Sensor></ARVY>',
+    '<ROBOT><IS_Sensor>6</IS_Sensor><IS_App>ARVY.Tool</IS_App><IS_SysCmd><Prepare>1</Prepare></IS_SysCmd><IS_ProductID>17</IS_ProductID><IS_Vin>TOOL3(DGL3) CHECK</IS_Vin><IS_TimeStamp>0</IS_TimeStamp></ROBOT>',
+    '<ARVY><IS_Sensor>6</IS_Sensor><IS_SysCmd><Ready>1</Ready><e>0</e><Prepared>1</Prepared></IS_SysCmd><IS_ProductID>0</IS_ProductID><IS_GroupID>1</IS_GroupID><IS_RunMode>14</IS_RunMode></ARVY>',
+    '<ROBOT><IS_Sensor>8</IS_Sensor><IS_App>ARVY.Tool</IS_App><IS_SysCmd><Acquire>1</Acquire></IS_SysCmd><IS_PoseFrame A="-136.8" B="-0.5" C="179.4" X="-1077.6" Y="642.5" Z="189.4" /></ROBOT>',
+    '<ARVY><IS_Sensor>8</IS_Sensor><IS_SysCmd><Ready>0</Ready><e>0</e><Done>1</Done></IS_SysCmd><IS_ResultID>0</IS_ResultID><IS_ResultFrames A="0.0" B="0.0" C="0.0" X="0.13" Y="0.01" Z="0.01" /><IS_NumOfResults>1</IS_NumOfResults></ARVY>',
+  ];
+  const date = '2025-08-11';
+  for (let i = 0; i < 200; i++) {
+    const h = String(6+Math.floor(i/60)).padStart(2,'0');
+    const m = String(i%60).padStart(2,'0');
+    const time = `${h}:${m}:${String(Math.floor(Math.random()*60)).padStart(2,'0')}.${String(Math.floor(Math.random()*999)).padStart(3,'0')}`;
+    const ctx = ctxs[i%3];
+    const dir = dirs[i%2];
+    const xml = templates[i%templates.length];
+    lines.push(`${date}\t${time}\t  ${ctx}\t${dir}: ${xml}`);
+  }
+  document.getElementById('chip-name').textContent = 'sample_200rows.log';
+  showScreen('progress');
+  parseAsync(lines.join('\n'));
+}
+</script>
+</body>
+</html>
